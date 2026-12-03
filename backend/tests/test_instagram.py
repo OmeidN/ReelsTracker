@@ -30,6 +30,7 @@ class FakeIG:
         q = dict(req.url.params)
         path = req.url.path
         self.calls.append((path, q))
+        self.hosts = getattr(self, "hosts", set()) | {req.url.host}
         assert q.get("access_token")
         if path.endswith("/refresh_access_token"):
             if self.refresh_status != 200:
@@ -67,7 +68,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(es.set_many, "__defaults__", (tmp_path / ".env",))
     for k, v in {"IG_ACCESS_TOKEN": "tok", "IG_USER_ID": "17841400"}.items():
         monkeypatch.setenv(k, v)
-    for k in ("IG_TOKEN_REFRESHED_AT", "IG_TOKEN_EXPIRES_AT", "IG_AVG_WATCH_TIME_UNIT", "IG_SKIP_RATE_SCALE"):
+    for k in ("IG_LOGIN", "IG_TOKEN_REFRESHED_AT", "IG_TOKEN_EXPIRES_AT", "IG_AVG_WATCH_TIME_UNIT", "IG_SKIP_RATE_SCALE"):
         monkeypatch.delenv(k, raising=False)
     return tmp_path / ".env"
 
@@ -177,3 +178,37 @@ def test_is_reel():
     assert not is_reel({"media_type": "IMAGE"})
     assert is_reel({"media_type": "VIDEO", "media_product_type": "REELS"})
     assert not is_reel({"media_type": "VIDEO", "media_product_type": "FEED"})
+
+
+def test_unified_login_uses_facebook_host_and_no_refresh(session, env, monkeypatch):
+    monkeypatch.setenv("IG_LOGIN", "unified")
+    fake = FakeIG()
+    ctx = SyncContext(today=TODAY)
+    make(fake).sync(session, ctx)
+    assert fake.hosts == {"graph.facebook.com"}
+    assert not any(p.endswith("/refresh_access_token") for p, _ in fake.calls)
+    media_fields = [q["fields"] for p, q in fake.calls if p.endswith("/media")]
+    assert media_fields and all("media_product_type" not in f for f in media_fields)
+    posts = {p.platform_video_id: p for p in session.query(Post)}
+    assert set(posts) == {"r1", "r2"}
+    assert posts["r1"].snapshots[0].avg_view_duration_s == pytest.approx(6.4)
+
+
+def test_unified_login_expired_token_errors(session, env, monkeypatch):
+    monkeypatch.setenv("IG_LOGIN", "unified")
+    monkeypatch.setenv("IG_TOKEN_EXPIRES_AT", "2026-01-01T00:00:00")
+    with pytest.raises(RuntimeError, match="expired"):
+        make(FakeIG()).sync(session, SyncContext(today=TODAY))
+
+
+def test_unified_assigned_accounts(env, monkeypatch):
+    monkeypatch.setenv("IG_LOGIN", "unified")
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        return httpx.Response(200, json={"data": [{"id": "1784", "username": "me"}]})
+
+    c = InstagramClient(transport=httpx.MockTransport(handler), sleep=lambda s: None)
+    assert c.assigned_accounts() == [{"id": "1784", "username": "me"}]
+    assert seen[0].startswith("https://graph.facebook.com/v26.0/me/assigned_instagram_accounts")

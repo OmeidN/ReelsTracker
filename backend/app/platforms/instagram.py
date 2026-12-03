@@ -1,4 +1,11 @@
-"""Instagram Reels via the Instagram API with Instagram Login (graph.instagram.com).
+"""Instagram Reels via one of two Meta setups, picked by IG_LOGIN in .env:
+
+* unified: Instagram API with Unified Login (graph.facebook.com). The only option for apps
+  created after Meta's late-2026 change. Token: Business Integration System User access token
+  from "API setup with Unified login > Generate token"; its expiry is set in the login
+  configuration (pick "Never"). Permissions instagram_basic + instagram_manage_insights.
+* instagram: Instagram API with Instagram Login (graph.instagram.com), for older apps.
+  60-day user token, refreshed by the sync.
 
 Per Reel (lifetime totals): views, ig_reels_avg_watch_time, reels_skip_rate,
 ig_reels_video_view_total_time. plays/impressions/video_views are not used.
@@ -28,10 +35,12 @@ from .http import ApiError, Http
 log = logging.getLogger("reelstracker.instagram")
 
 API_VERSION = os.getenv("IG_API_VERSION", "v26.0")
-GRAPH = f"https://graph.instagram.com/{API_VERSION}"
+HOSTS = {"instagram": "https://graph.instagram.com", "unified": "https://graph.facebook.com"}
 REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
 METRICS = ["views", "ig_reels_avg_watch_time", "reels_skip_rate", "ig_reels_video_view_total_time"]
-MEDIA_FIELDS = "id,caption,media_type,media_product_type,permalink,timestamp"
+# media_product_type is documented as Facebook-Login-only, so Unified Login doesn't ask for it.
+MEDIA_FIELDS = {"instagram": "id,caption,media_type,media_product_type,permalink,timestamp",
+                "unified": "id,caption,media_type,permalink,timestamp"}
 # Meta error codes meaning "slow down": app/user/BUC rate limits.
 RATE_LIMIT_CODES = {4, 17, 32, 613, 80002}
 
@@ -42,6 +51,13 @@ class InstagramClient:
         self.http = Http(transport=transport, min_interval=0.5, **({"sleep": sleep} if sleep else {}))
 
     @staticmethod
+    def login() -> str:
+        mode = (env_store.get("IG_LOGIN", "instagram") or "instagram").lower()
+        if mode not in HOSTS:
+            raise RuntimeError(f"IG_LOGIN must be 'unified' or 'instagram', not {mode!r}")
+        return mode
+
+    @staticmethod
     def token() -> str:
         t = env_store.get("IG_ACCESS_TOKEN")
         if not t:
@@ -49,15 +65,26 @@ class InstagramClient:
         return t
 
     def get(self, path: str, params: dict | None = None) -> dict:
-        return self.http.get(f"{GRAPH}/{path}", params={**(params or {}), "access_token": self.token()})
+        return self.http.get(f"{HOSTS[self.login()]}/{API_VERSION}/{path}", params={**(params or {}), "access_token": self.token()})
 
     def me(self) -> dict:
         return self.get("me", {"fields": "user_id,username,account_type"})
+
+    def assigned_accounts(self) -> list[dict]:
+        """Unified Login: /me is the system user, so list the Instagram accounts it can read."""
+        return self.get("me/assigned_instagram_accounts", {"fields": "id,username"}).get("data", [])
 
     def maybe_refresh(self, now=None) -> bool:
         """Refresh the 60-day token once it's >24h old (Meta's minimum), so it keeps rolling.
         Returns True if refreshed."""
         now = now or utcnow()
+        if self.login() == "unified":
+            # System-user tokens aren't refreshed this way; their expiry comes from the
+            # login configuration ("Never" recommended in SETUP.md).
+            exp = parse_datetime(env_store.get("IG_TOKEN_EXPIRES_AT"))
+            if exp and exp < now:
+                raise RuntimeError("Instagram token expired; generate a new one and run `make auth-instagram`")
+            return False
         last = parse_datetime(env_store.get("IG_TOKEN_REFRESHED_AT"))
         if last and now - last < timedelta(hours=24):
             return False
@@ -79,7 +106,7 @@ class InstagramClient:
         return True
 
     def media(self, user_id: str) -> list[dict]:
-        out, params = [], {"fields": MEDIA_FIELDS, "limit": 50}
+        out, params = [], {"fields": MEDIA_FIELDS[self.login()], "limit": 50}
         path = f"{user_id}/media"
         while True:
             r = self.get(path, params)
@@ -218,18 +245,41 @@ class InstagramSync(PlatformSync):
 
 def authorize() -> None:
     """`make auth-instagram`: store a token generated in the Meta App Dashboard and check it."""
-    print("Paste the access token from Meta App Dashboard > Instagram > API setup with Instagram login\n"
-          "> Generate token (see SETUP.md). It isn't shown on screen.")
     import getpass
 
+    ans = input("Which page in the Meta App Dashboard gave you the token?\n"
+                "  [u] API setup with Unified login (new apps)\n"
+                "  [i] API setup with Instagram login (older apps)\n"
+                "Choose u or i [u]: ").strip().lower() or "u"
+    mode = "instagram" if ans.startswith("i") else "unified"
+    print("Paste the access token (see SETUP.md). It isn't shown on screen.")
     tok = getpass.getpass("Token: ").strip()
     if not tok:
         raise SystemExit("No token entered")
-    env_store.set_many({"IG_ACCESS_TOKEN": tok})
+    env_store.set_many({"IG_LOGIN": mode, "IG_ACCESS_TOKEN": tok})
     c = InstagramClient()
+    now = utcnow()
+    if mode == "unified":
+        accounts = c.assigned_accounts()
+        if not accounts:
+            raise SystemExit("This token can't see any Instagram account. Add your account under "
+                             "'Generate access tokens > Add account', accept the tester invite, and generate the token again.")
+        acct = accounts[0]
+        if len(accounts) > 1:
+            for n, a in enumerate(accounts, 1):
+                print(f"  {n}. @{a.get('username')}")
+            pick = input(f"Which account? [1-{len(accounts)}]: ").strip() or "1"
+            acct = accounts[int(pick) - 1]
+        exp_days = input("Token expiry shown in the configuration, in days (leave empty for Never): ").strip()
+        env_store.set_many({
+            "IG_USER_ID": str(acct["id"]),
+            "IG_TOKEN_EXPIRES_AT": (now + timedelta(days=int(exp_days))).isoformat(timespec="seconds") if exp_days else "",
+            "IG_TOKEN_REFRESHED_AT": "",
+        })
+        print(f"Connected @{acct.get('username')} (Unified Login). Saved IG_ACCESS_TOKEN and IG_USER_ID to .env")
+        return
     me = c.me()
     info = (me.get("data") or [me])[0]
-    now = utcnow()
     env_store.set_many({
         "IG_USER_ID": str(info["user_id"]),
         # Dashboard tokens are long-lived (60 days); the sync refreshes them daily once >24h old.
