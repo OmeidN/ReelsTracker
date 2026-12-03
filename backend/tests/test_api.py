@@ -48,13 +48,18 @@ def test_detail_has_curve_and_estimated_gap_points(client):
 
 
 def test_link_flow(client):
+    before = client.get("/api/content").json()
+    assert len(before["unlinked_rows"]) == before["unlinked_posts"] == 2
+    row = before["unlinked_rows"][0]
+    assert row["id"] is None and row["post_id"] and len(row["platforms"]) == 1
     sugg = client.get("/api/link-suggestions").json()
     assert sugg, "seed has two unlinked posts that should match each other"
     s = sugg[0]
     ids = [s["post"]["id"], s["target"]["id"]]
     r = client.post("/api/content", json={"name": "Ep 9 – Leaf Vacuum", "post_ids": ids})
     assert r.status_code == 200
-    assert client.get("/api/content").json()["unlinked_posts"] == 0
+    after = client.get("/api/content").json()
+    assert after["unlinked_posts"] == 0 and after["unlinked_rows"] == []
     ig = client.get(f"/api/posts/{ids[1] if s['target']['platform'] == 'instagram' else ids[0]}").json()
     assert ig["duration_source"] == "linked" and ig["duration_s"] == 27.0
 

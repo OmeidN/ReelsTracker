@@ -21,7 +21,7 @@ export default function Linking({ onChange }: { onChange: () => void }) {
   const load = () => {
     api.suggestions().then(setSugg);
     api.posts(true).then(setUnlinked);
-    api.content().then((c) => setItems(c.items));
+    api.content().then((c) => setItems(c.items.filter((it) => it.id != null)));
   };
   useEffect(load, []);
   const done = (m: string) => { setMsg(m); load(); onChange(); };
@@ -122,7 +122,7 @@ function ManualLink({ post, items, onDone }: { post: PostLatest; items: ContentR
       <select value={target} onChange={(e) => setTarget(e.target.value)}>
         <option value="">Link to…</option>
         <option value="__new">+ New content item</option>
-        {free.map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
+        {free.map((it) => <option key={it.id!} value={it.id!}>{it.name}</option>)}
       </select>
       <button className="btn" onClick={go} disabled={!target}>Link</button>
       {post.content_item_id && <Link to={`/content/${post.content_item_id}`}>open</Link>}

@@ -111,8 +111,11 @@ export function ContentTable({ rows }: { rows: ContentRow[] }) {
               const present = vals.filter((v): v is number => v != null);
               const best = present.length >= 2 ? Math.max(...present) : null;
               return (
-                <tr key={r.id} onClick={() => nav(`/content/${r.id}`)} style={{ cursor: "pointer" }}>
-                  <td className="name" title={r.name}>{r.name}</td>
+                <tr key={r.id ?? `p${r.post_id}`} style={{ cursor: "pointer" }}
+                  onClick={() => nav(r.id != null ? `/content/${r.id}` : "/link")}>
+                  <td className="name" title={r.id != null ? r.name : `${r.name}: not linked yet. Click to link it or give it its own content item.`}>
+                    {r.name}{r.id == null && <span className="mk link" style={{ marginLeft: 6 }}>UNLINKED</span>}
+                  </td>
                   <td className="muted">{shortDate(r.published_at)}</td>
                   {PLATFORMS.map((p, pi) => {
                     const post = r.platforms[p];
