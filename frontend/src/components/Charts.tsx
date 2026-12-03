@@ -18,51 +18,71 @@ function Legend({ platforms, extra }: { platforms: Platform[]; extra?: React.Rea
   );
 }
 
-/* ---------------- YouTube retention curve ---------------- */
+/* ---------------- retention curves (YouTube + TikTok) ---------------- */
 
-export function RetentionCurve({ post, mode }: { post: PostDetail; mode: "absolute" | "relative" }) {
-  const curve = post.retention_curve;
-  if (!curve) {
+export function RetentionCurves({ posts, mode }: { posts: PostDetail[]; mode: "absolute" | "relative" }) {
+  const withCurve = posts.filter((p) => p.retention_curve && p.retention_curve.points.length);
+  const shown = mode === "relative"
+    ? withCurve.filter((p) => p.retention_curve!.points.some((pt) => pt.relative_performance != null))
+    : withCurve;
+  if (!shown.length) {
     return (
       <div className="empty">
-        No retention curve for this video yet.
-        {post.platform === "youtube" && " If YouTube returns none for Shorts, this stays empty; nothing is estimated."}
+        {mode === "relative"
+          ? "YouTube didn't return relative retention for this video."
+          : "No retention curve yet. If YouTube returns none for this Short, it stays empty; nothing is estimated."}
       </div>
     );
   }
-  const dur = post.duration_s;
-  const key = mode === "absolute" ? "audience_watch_ratio" : "relative_performance";
-  const data = curve.points.map((p) => ({ x: p.elapsed_ratio, y: p[key] }));
-  if (mode === "relative" && data.every((d) => d.y == null)) {
-    return <div className="empty">YouTube didn't return relative retention for this video.</div>;
+  // Merge on elapsed ratio (YouTube: 100 points; TikTok: one per second).
+  const byX = new Map<number, Record<string, any>>();
+  for (const p of shown) {
+    for (const pt of p.retention_curve!.points) {
+      const x = Math.round(pt.elapsed_ratio * 1000) / 1000;
+      const row = byX.get(x) ?? { x };
+      row[p.platform] = mode === "absolute" ? pt.audience_watch_ratio : pt.relative_performance;
+      byX.set(x, row);
+    }
   }
+  const data = [...byX.values()].sort((a, b) => a.x - b.x);
+  const platforms = shown.map((p) => p.platform);
+  const durs = new Map(shown.map((p) => [p.platform, p.duration_s]));
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-        {GRID}
-        <XAxis dataKey="x" type="number" domain={[0, 1]} tickFormatter={(v) => (dur ? `${Math.round(v * dur)}s` : pct(v))} {...AXIS} />
-        <YAxis tickFormatter={(v) => pct(v)} width={44} {...AXIS} domain={mode === "relative" ? [0, 1] : [0, "auto"]} />
-        {mode === "absolute" && <ReferenceLine y={1} stroke="var(--text-3)" strokeDasharray="3 3" />}
-        {mode === "relative" && <ReferenceLine y={0.5} stroke="var(--text-3)" strokeDasharray="3 3" />}
-        <Tooltip
-          cursor={{ stroke: "var(--text-3)" }}
-          content={({ active, payload }) => {
-            if (!active || !payload?.length) return null;
-            const d = payload[0].payload as { x: number; y: number | null };
-            return (
-              <div className="chart-tip">
-                <div className="t">{pct(d.x)} into the video{dur ? ` (${(d.x * dur).toFixed(1)}s)` : ""}</div>
-                <div>
-                  {mode === "absolute" ? "Audience watching: " : "Vs. similar videos: "}
-                  <b>{pct(d.y, 0)}</b>
+    <>
+      <Legend platforms={platforms} />
+      <ResponsiveContainer width="100%" height={260}>
+        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+          {GRID}
+          <XAxis dataKey="x" type="number" domain={[0, 1]} tickFormatter={(v) => pct(v)} {...AXIS} />
+          <YAxis tickFormatter={(v) => pct(v)} width={44} {...AXIS} domain={mode === "relative" ? [0, 1] : [0, "auto"]} />
+          {mode === "absolute" && <ReferenceLine y={1} stroke="var(--text-3)" strokeDasharray="3 3" />}
+          {mode === "relative" && <ReferenceLine y={0.5} stroke="var(--text-3)" strokeDasharray="3 3" />}
+          <Tooltip
+            cursor={{ stroke: "var(--text-3)" }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const d = payload[0].payload as Record<string, any>;
+              return (
+                <div className="chart-tip">
+                  <div className="t">{pct(d.x)} into the video</div>
+                  {platforms.map((p) => d[p] == null ? null : (
+                    <div key={p}>
+                      <span className="swatch" style={{ background: PLATFORM_COLOR[p] }} />
+                      {PLATFORM_LABEL[p]}: <b>{pct(d[p], 0)}</b>
+                      {durs.get(p) ? <span className="kv"> at {(d.x * durs.get(p)!).toFixed(1)}s</span> : null}
+                    </div>
+                  ))}
                 </div>
-              </div>
-            );
-          }}
-        />
-        <Line dataKey="y" stroke={PLATFORM_COLOR.youtube} strokeWidth={2} dot={false} isAnimationActive={false} />
-      </LineChart>
-    </ResponsiveContainer>
+              );
+            }}
+          />
+          {platforms.map((p) => (
+            <Line key={p} dataKey={p} stroke={PLATFORM_COLOR[p]} strokeWidth={2} dot={false} connectNulls
+              isAnimationActive={false} activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }} />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </>
   );
 }
 

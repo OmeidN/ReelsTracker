@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type PostDetail } from "../api";
-import { RetentionCurve, RetentionTrend, TREND_METRICS, ViewsOverTime, type TrendMetric } from "../components/Charts";
+import { RetentionCurves, RetentionTrend, TREND_METRICS, ViewsOverTime, type TrendMetric } from "../components/Charts";
 import { Markers } from "../components/Markers";
 import { PLATFORM_COLOR, PLATFORM_LABEL, fullNum, num, pct, secs, shortDate } from "../format";
 
@@ -25,8 +25,7 @@ export default function ContentDetail({ onChange }: { onChange: () => void }) {
   if (err) return <div className="error">{err}</div>;
   if (!d) return <div className="empty">Loading…</div>;
 
-  const yt = d.posts.find((p) => p.platform === "youtube");
-  const tt = d.posts.find((p) => p.platform === "tiktok");
+  const hasRelative = d.posts.some((p) => p.retention_curve?.points.some((pt) => pt.relative_performance != null));
   const trendOptions = TREND_METRICS.filter((m) => !m.platforms || m.platforms.some((pl) => d.posts.some((p) => p.platform === pl)));
 
   const save = async () => {
@@ -78,30 +77,22 @@ export default function ContentDetail({ onChange }: { onChange: () => void }) {
       <div className="row section">
         <div className="card chart-card grow" style={{ minWidth: 320 }}>
           <div className="header-row" style={{ marginBottom: 8 }}>
-            <h2 style={{ margin: 0 }}>YouTube retention curve</h2>
+            <h2 style={{ margin: 0 }}>Retention curve</h2>
             <span className="spacer" />
-            {yt?.retention_curve && (
+            {hasRelative && (
               <div className="seg">
                 <button className={curveMode === "absolute" ? "on" : ""} onClick={() => setCurveMode("absolute")}>Absolute</button>
-                <button className={curveMode === "relative" ? "on" : ""} onClick={() => setCurveMode("relative")}>Vs. similar</button>
+                <button className={curveMode === "relative" ? "on" : ""} onClick={() => setCurveMode("relative")}>YouTube vs. similar</button>
               </div>
             )}
           </div>
-          {yt ? (
-            <>
-              <RetentionCurve post={yt} mode={curveMode} />
-              {yt.retention_curve && (
-                <div className="muted small">
-                  {curveMode === "absolute"
-                    ? "Share of viewers watching at each point. Above 100% = people rewatching that part."
-                    : "YouTube's ranking against videos of similar length (50% = typical)."}
-                  {" "}Captured {shortDate(yt.retention_curve.captured_on)}.
-                </div>
-              )}
-            </>
-          ) : <div className="empty">Not posted on YouTube.</div>}
+          <RetentionCurves posts={d.posts} mode={curveMode} />
+          <div className="muted small">
+            {curveMode === "absolute"
+              ? "Share of viewers still watching at each point of the video. Above 100% = people rewatching that part. Instagram's API has no curve."
+              : "YouTube's ranking against videos of similar length (50% = typical)."}
+          </div>
         </div>
-        {tt && <TikTokRetentionNote />}
       </div>
 
       <div className="row section">
@@ -126,17 +117,6 @@ export default function ContentDetail({ onChange }: { onChange: () => void }) {
           </div>
           <ViewsOverTime posts={d.posts} mode={viewsMode} />
         </div>
-      </div>
-    </div>
-  );
-}
-
-function TikTokRetentionNote() {
-  return (
-    <div className="card chart-card" style={{ flex: "0 1 280px" }}>
-      <h2>TikTok retention curve</h2>
-      <div className="muted small">
-        TikTok's API has a per-second curve (<code>video_view_retention</code>). It will show here once TikTok is connected.
       </div>
     </div>
   );

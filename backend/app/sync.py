@@ -24,9 +24,10 @@ log = logging.getLogger("reelstracker.sync")
 def registry() -> dict[str, PlatformSync]:
     """Platform clients that exist so far. Filled in stage by stage."""
     from .platforms.instagram import InstagramSync
+    from .platforms.tiktok import TikTokSync
     from .platforms.youtube import YouTubeSync
 
-    out: dict[str, PlatformSync] = {"youtube": YouTubeSync(), "instagram": InstagramSync()}
+    out: dict[str, PlatformSync] = {"youtube": YouTubeSync(), "tiktok": TikTokSync(), "instagram": InstagramSync()}
     return out
 
 

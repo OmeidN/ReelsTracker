@@ -122,6 +122,14 @@ def seed(session: Session, today: date | None = None, rng_seed: int = 7) -> None
                 for x, awr, rel in _curve(length, rng):
                     session.add(RetentionCurve(post_id=p.id, captured_on=today, elapsed_ratio=x,
                                                audience_watch_ratio=awr, relative_performance=rel))
+            elif plat == "tiktok":
+                # TikTok's video_view_retention: one point per second, no relative score.
+                pts = _curve(length, rng)
+                for sec in range(0, int(length) + 1):
+                    x = round(min(sec / length, 1.0), 4)
+                    awr = pts[max(0, min(99, int(x * 100) - 1))][1] * 0.88
+                    session.add(RetentionCurve(post_id=p.id, captured_on=today, elapsed_ratio=x,
+                                               audience_watch_ratio=round(awr, 4), relative_performance=None))
 
     # Two fresh, unlinked posts so the link-suggestion UI has something to suggest.
     fresh = datetime.combine(today - timedelta(days=2), time(18, 30))

@@ -16,6 +16,7 @@ REGISTRY: list[dict] = [
     # Raw values as Instagram returned them, kept until their units are confirmed on real data.
     {"key": "ig_avg_watch_time_raw", "label": "IG avg watch time (raw)", "unit": "raw", "kind": "average"},
     {"key": "ig_skip_rate_raw", "label": "IG skip rate (raw)", "unit": "raw", "kind": "average"},
+    {"key": "tiktok_completion_raw", "label": "TikTok full_video_watched_rate (raw)", "unit": "raw", "kind": "average"},
 ]
 
 
