@@ -2,7 +2,10 @@
 
 ## Local
 
-Requirements: Python 3.11+ and Node 20+. macOS ships Python 3.9 as `python3`, so install a newer one first with `brew install python@3.12 node`. `make install` picks the newest Python 3.11+ it finds.
+Requirements: Python 3.11+ and Node 20+. macOS ships Python 3.9 as `python3`, so install a newer
+Python first, either from <https://www.python.org/downloads/macos/> or with `brew install python@3.12`.
+Get Node LTS from <https://nodejs.org> (or `brew install node`). Then open a new Terminal window.
+`make install` picks the newest Python 3.11+ it finds.
 
 ```bash
 make install
@@ -104,7 +107,74 @@ shows `views`.
 
 ### Instagram
 
-_Coming after YouTube._
+Uses the **Instagram API with Instagram Login** (`graph.instagram.com`). You don't need a
+Facebook Page.
+
+**Account requirements:** your Instagram account must be a **professional account** (Business or
+Creator). To switch, open the Instagram app and go to Settings → Account type and tools → Switch to
+professional account. The account must be **public** to be added to a Meta app.
+
+**1. Create the Meta app**
+
+1. Go to <https://developers.facebook.com/apps> and click **Create app**.
+2. Choose the **Other** use case, then the **Business** app type, and give it a name.
+3. In the app dashboard, find **Instagram** and click **Set up**. This adds
+   **API setup with Instagram login**.
+4. Under **App roles → Roles** (or on the Instagram API setup page), add your Instagram account as
+   an **Instagram tester**. Then accept the invite in the Instagram app or on the website, under
+   Settings → Apps and websites → Tester invites.
+5. Make sure the permissions include **`instagram_business_basic`** and
+   **`instagram_business_manage_insights`**.
+
+You don't need App Review. This app only reads an account you own and have added to the app, which
+Meta covers with **Standard Access**.
+
+**2. Get a token**
+
+1. In **Instagram → API setup with Instagram login**, click **Generate token** next to your
+   account, log in, and copy the token.
+2. Run:
+
+   ```bash
+   make auth-instagram
+   ```
+
+   Paste the token when asked; it isn't shown on screen. The command checks the token, then saves
+   `IG_ACCESS_TOKEN` and `IG_USER_ID` to `.env`.
+
+Tokens from the dashboard are long-lived, lasting **60 days**. Each sync refreshes the token
+(`refresh_access_token` with `grant_type=ig_refresh_token`) once it is at least 24 hours old, so
+it keeps rolling forward as long as you sync at least once every 60 days. If it does expire, run
+`make auth-instagram` again with a new token.
+
+**3. Sync**
+
+`make sync` lists your media, keeps only Reels, and reads these per-Reel insights, all of which
+are **lifetime totals**:
+
+| API metric | Stored as |
+|---|---|
+| `views` | views (the daily change is the difference between snapshots, and the first snapshot is the baseline) |
+| `ig_reels_avg_watch_time` | avg view duration, in seconds |
+| `reels_skip_rate` | skip rate: share of views that skipped in the first 3 seconds, 0 to 1 |
+| `ig_reels_video_view_total_time` | total view time (stored, not shown yet) |
+
+The old `plays`, `impressions` and `video_views` metrics are not used.
+
+**Units to confirm on your first sync.** Meta's docs don't say what unit
+`ig_reels_avg_watch_time` uses, or whether `reels_skip_rate` is 42.5 or 0.425. The defaults are
+milliseconds and percent. The first sync prints one Reel's raw values next to how they were read.
+Compare them with that Reel's insights in the Instagram app. If they don't match, set
+`IG_AVG_WATCH_TIME_UNIT=s` or `IG_SKIP_RATE_SCALE=ratio` in `.env`. The raw values are kept, so
+the snapshots can be corrected.
+
+**Video length:** Instagram's API doesn't return it. % watched for a Reel appears once you link it
+to the same video's YouTube or TikTok post (on the Link page), or enter the length on its detail
+page. Until then it shows "—".
+
+**Limits:** Instagram allows about 200 calls per hour per account. The sync spaces its calls out
+and stops cleanly if Meta reports a rate limit. Reels older than `IG_MAX_AGE_DAYS` (730, Meta's
+insights retention) are skipped. Insights can lag by up to 48 hours.
 
 ### TikTok
 

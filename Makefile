@@ -6,12 +6,13 @@ B := cd backend &&
 PYTHON ?= $(shell for p in python3.13 python3.12 python3.11 python3; do \
 	command -v $$p >/dev/null 2>&1 && $$p -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && echo $$p && break; done)
 
-.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube
+.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube auth-instagram
 
 install:            ## create the venv and install backend + frontend deps
 	@if [ -z "$(PYTHON)" ]; then \
 		echo "Python 3.11+ is required (found: $$(python3 --version 2>&1))."; \
-		echo "On macOS: brew install python@3.12   then run: make install"; \
+		echo "On macOS: install Python 3.13 from https://www.python.org/downloads/macos/"; \
+		echo "(or brew install python@3.12), open a new Terminal, then run: make install"; \
 		exit 1; fi
 	@echo "Using $(PYTHON) ($$($(PYTHON) --version))"
 	$(PYTHON) -m venv --clear .venv
@@ -47,6 +48,9 @@ schedule:           ## keep running and sync once a day at SYNC_TIME
 
 auth-youtube:       ## sign in with Google and store the YouTube refresh token in .env
 	$(B) ../$(PY) -m app.auth youtube
+
+auth-instagram:     ## paste an Instagram token from the Meta App Dashboard and store it in .env
+	$(B) ../$(PY) -m app.auth instagram
 
 test:
 	$(B) ../.venv/bin/pytest -q
