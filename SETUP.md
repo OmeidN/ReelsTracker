@@ -145,8 +145,9 @@ On **API setup with Unified login**, under **1. Configure your app**:
    (needed). `instagram_manage_messages` is marked required by Meta; leave it if you can't remove
    it. The sync never uses messages, comments, publishing or ads.
 5. Click **Use this configuration**.
-6. **Redirect URL:** enter `https://localhost/` and click **Save**. The sync never uses it, but
-   the page wants one.
+6. **Redirect URL:** enter `https://example.com/callback` and click **Save**. Meta rejects
+   `localhost`. The URL doesn't matter, because you paste the token into `make auth-instagram`
+   yourself and nothing is ever sent to it.
 
 **3. Get a token**
 
