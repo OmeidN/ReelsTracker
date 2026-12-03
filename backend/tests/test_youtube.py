@@ -28,6 +28,7 @@ class FakeGoogle:
                        ["2026-12-02", "SHORTS", 400, 310, 29.0, 96.7]],
             "vod1": [["2026-12-01", "VIDEO_ON_DEMAND", 50, 45, 40.0, 60.0]],
             "new1": [],
+            "odd1": [["2026-12-02", "creatorContentTypeUnspecified", 80, 60, 12.0, 70.0]],
         }
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -175,3 +176,28 @@ def test_retries_on_429(env):
         return httpx.Response(200, json={"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UU"}}}]})
     c = YouTubeClient(transport=httpx.MockTransport(h), sleep=lambda s: None)
     assert c.uploads_playlist() == "UU" and n["i"] == 3
+
+
+def test_unrecognised_content_type_kept_by_length_and_non_shorts_reported(session, env, tmp_path):
+    fake = FakeGoogle()
+    orig = fake.handler
+
+    def handler(req):
+        if req.url.path.endswith("/playlistItems") and "pageToken" in dict(req.url.params):
+            return httpx.Response(200, json={"items": [{"contentDetails": {"videoId": v}} for v in ("vod1", "odd1")]})
+        if req.url.path.endswith("/videos"):
+            ids = dict(req.url.params)["id"].split(",")
+            durs = {"short1": "PT30S", "long1": "PT12M3S", "vod1": "PT1M10S", "odd1": "PT25S"}
+            return httpx.Response(200, json={"items": [
+                {"id": v, "snippet": {"title": v, "description": "", "publishedAt": "2026-12-01T10:00:00Z"},
+                 "contentDetails": {"duration": durs[v]}} for v in ids]})
+        return orig(req)
+
+    client = YouTubeClient(transport=httpx.MockTransport(handler), sleep=lambda s: None)
+    ctx = SyncContext(today=date(2026, 12, 3))
+    YouTubeSync(client, non_shorts_cache=tmp_path / "ns.json").sync(session, ctx)
+    vids = {p.platform_video_id for p in session.query(Post)}
+    assert "odd1" in vids and "vod1" not in vids
+    assert any("odd1" in n and "by length" in n for n in ctx.notes)
+    assert any("not Shorts, skipped" in n and "vod1" in n for n in ctx.notes)
+    assert "odd1" not in json.loads((tmp_path / "ns.json").read_text())
