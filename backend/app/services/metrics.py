@@ -13,6 +13,9 @@ REGISTRY: list[dict] = [
     {"key": "reach", "label": "Reach", "unit": "count", "kind": "count"},
     {"key": "total_time_watched_s", "label": "Total time watched", "unit": "seconds", "kind": "count"},
     {"key": "total_view_time_s", "label": "Total view time (IG)", "unit": "seconds", "kind": "count"},
+    # Raw values as Instagram returned them, kept until their units are confirmed on real data.
+    {"key": "ig_avg_watch_time_raw", "label": "IG avg watch time (raw)", "unit": "raw", "kind": "average"},
+    {"key": "ig_skip_rate_raw", "label": "IG skip rate (raw)", "unit": "raw", "kind": "average"},
 ]
 
 

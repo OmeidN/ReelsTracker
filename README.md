@@ -11,7 +11,8 @@ make install     # Python venv + npm packages
 make seed        # fake data so the dashboard works before any API is connected
 make dev         # backend :8000 + frontend :5173 → open http://localhost:5173
 make test
-make auth-youtube   # once, after the YouTube steps in SETUP.md
+make auth-youtube     # once, after the YouTube steps in SETUP.md
+make auth-instagram   # once, after the Instagram steps in SETUP.md
 ```
 
 When you're ready for real data, run `make reset-db`, then import CSVs (Import page) or connect the
@@ -32,7 +33,7 @@ backend/app/
   services/importer.py   CSV/XLSX importer
   services/linking.py    content items, link suggestions, video-length fallback
   services/metrics.py    metric registry (add metrics here)
-  platforms/           one module per platform API (youtube.py; Instagram and TikTok next)
+  platforms/           one module per platform API (youtube.py, instagram.py; TikTok next)
   sync.py              `make sync` / `make schedule`
   api/routes.py        JSON API for the frontend
   seed.py              fake data
