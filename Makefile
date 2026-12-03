@@ -1,11 +1,21 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 B := cd backend &&
+# Newest Python >= 3.11 on PATH (macOS ships 3.9 as `python3`).
+# Override with: make install PYTHON=/path/to/python3.12
+PYTHON ?= $(shell for p in python3.13 python3.12 python3.11 python3; do \
+	command -v $$p >/dev/null 2>&1 && $$p -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && echo $$p && break; done)
 
 .PHONY: install seed reset-db dev api web build sync schedule test auth-youtube
 
 install:            ## create the venv and install backend + frontend deps
-	python3 -m venv .venv
+	@if [ -z "$(PYTHON)" ]; then \
+		echo "Python 3.11+ is required (found: $$(python3 --version 2>&1))."; \
+		echo "On macOS: brew install python@3.12   then run: make install"; \
+		exit 1; fi
+	@echo "Using $(PYTHON) ($$($(PYTHON) --version))"
+	$(PYTHON) -m venv --clear .venv
+	$(PIP) install --upgrade pip
 	$(PIP) install -r backend/requirements.txt
 	cd frontend && npm install
 
