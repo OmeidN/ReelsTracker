@@ -33,7 +33,7 @@ def catch_code(auth_url: str, params: dict, port: int, path: str = "/callback", 
                 return
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             result.update(q)
-            ok = q.get("state") == state and "code" in q
+            ok = q.get("state") == state and ("code" in q or "auth_code" in q)
             self.send_response(200 if ok else 400)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
@@ -57,6 +57,6 @@ def catch_code(auth_url: str, params: dict, port: int, path: str = "/callback", 
     srv.shutdown()
     if result.get("state") != state:
         raise RuntimeError("OAuth state mismatch; try again")
-    if "code" not in result:
+    if "code" not in result and "auth_code" not in result:
         raise RuntimeError(f"Authorization failed: {result}")
     return result

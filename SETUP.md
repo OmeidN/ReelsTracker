@@ -178,4 +178,86 @@ insights retention) are skipped. Insights can lag by up to 48 hours.
 
 ### TikTok
 
-_Coming after Instagram._
+Uses **TikTok API for Business** (`business-api.tiktok.com`, v1.3) and its TikTok Accounts
+(organic) endpoints. It does not use the TikTok for Developers Display API: that's a different
+portal, and its tokens don't work here.
+
+TikTok's portal docs only load in a browser, so the endpoint and field names here were checked
+against a copy of the docs and an SDK. Expect the portal's screens to be labelled a bit
+differently.
+
+**Account requirements**
+
+* Switch your TikTok account to a **Business account** (TikTok app → Settings → Account →
+  Switch to Business Account). It should have at least one published video and Analytics turned on.
+* A TikTok for Business developer account at <https://business-api.tiktok.com/portal>. It's free;
+  sign up with the same email.
+
+**1. Create the developer app**
+
+1. In the portal, go to **My Apps → Create app**.
+2. Under permissions/scopes, add the **TikTok Accounts** scopes **`video.list`** and
+   **`video.insights`**. `user.info.basic` is fine to add too.
+3. Since March 20, 2026, TikTok asks you to fill in an **Accounts API permission application**
+   before the app can be submitted or granted TikTok Accounts permissions. Do this early, because
+   approval takes time. Say it's a private analytics tool that reads your own account's video
+   metrics.
+4. Set the **redirect URL** to `http://127.0.0.1:8766/callback`. If the portal only accepts
+   HTTPS, use any HTTPS page you control, or `https://localhost/`. The auth step then asks you to
+   paste the URL you land on.
+5. Once the app has the TikTok Accounts permission, copy these from the app's
+   **Basic Information** page into `.env`:
+
+   ```
+   TIKTOK_APP_ID=...
+   TIKTOK_APP_SECRET=...
+   TIKTOK_AUTH_URL=...        # the "TikTok account holder authorization URL"
+   TIKTOK_REDIRECT_URI=http://127.0.0.1:8766/callback   # exactly as set in the app
+   ```
+
+**2. Authorize your account**
+
+```bash
+make auth-tiktok
+```
+
+This opens the authorization URL. Log in with your TikTok Business account and approve. The app
+then exchanges the `auth_code` at `POST /tt_user/oauth2/token/` (codes are single-use and expire
+after about 10 minutes) and saves these to `.env`:
+
+* the access token, which lasts **24 hours** and is refreshed automatically through
+  `/tt_user/oauth2/refresh_token/`
+* the refresh token, which lasts **about 1 year**. Refreshing does **not** extend it, so you'll need
+  to run `make auth-tiktok` again about once a year. The sync starts warning 30 days before it
+  expires (hover the TikTok status at the top of the dashboard).
+* your `open_id`, which the API uses as `business_id`
+
+**3. Sync**
+
+`make sync` calls `GET /business/video/list/` (20 videos per page) and stores these lifetime
+totals:
+
+| API field | Stored as |
+|---|---|
+| `video_views` | views (the daily change is the difference between snapshots, and the first snapshot is the baseline) |
+| `average_time_watched` | avg view duration, in seconds |
+| `video_duration` | video length, in seconds (also used for linked Instagram Reels) |
+| `full_video_watched_rate` | completion rate, 0 to 1 |
+| `total_time_watched`, `reach` | stored, not shown yet |
+| `video_view_retention` | the per-second retention curve, shown next to YouTube's on the detail page |
+
+% watched is calculated as `average_time_watched ÷ video_duration`. It isn't capped, so loops can
+push it above 100%.
+
+**Units to confirm:** TikTok's examples (such as `0.0395`) suggest `full_video_watched_rate` is a
+0–1 ratio, but the docs don't say so. The first sync prints one video's raw value. Compare it with
+"Watched full video" in TikTok Studio, and if it's 100× off, set `TIKTOK_RATE_SCALE=percent`.
+
+**Gaps to expect:**
+
+* Metrics arrive 24–48 hours late.
+* TikTok may leave out `average_time_watched`, `full_video_watched_rate` and `reach` for videos
+  with no plays, likes, comments or shares in the last 7 days. Those are stored as missing, not 0.
+* Post data stops updating 365 days after publishing.
+* For older history, or if the API isn't approved yet, use a TikTok Studio export on the Import
+  page.

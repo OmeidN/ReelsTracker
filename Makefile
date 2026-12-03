@@ -6,7 +6,7 @@ B := cd backend &&
 PYTHON ?= $(shell for p in python3.13 python3.12 python3.11 python3; do \
 	command -v $$p >/dev/null 2>&1 && $$p -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && echo $$p && break; done)
 
-.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube auth-instagram
+.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube auth-instagram auth-tiktok
 
 install:            ## create the venv and install backend + frontend deps
 	@if [ -z "$(PYTHON)" ]; then \
@@ -51,6 +51,9 @@ auth-youtube:       ## sign in with Google and store the YouTube refresh token i
 
 auth-instagram:     ## paste an Instagram token from the Meta App Dashboard and store it in .env
 	$(B) ../$(PY) -m app.auth instagram
+
+auth-tiktok:        ## authorize your TikTok account for the TikTok for Business app; tokens go to .env
+	$(B) ../$(PY) -m app.auth tiktok
 
 test:
 	$(B) ../.venv/bin/pytest -q

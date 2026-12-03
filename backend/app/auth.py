@@ -2,6 +2,7 @@
 
     python -m app.auth youtube
     python -m app.auth instagram
+    python -m app.auth tiktok
 """
 from __future__ import annotations
 
@@ -14,8 +15,10 @@ def main() -> None:
         from .platforms.youtube import authorize
     elif plat == "instagram":
         from .platforms.instagram import authorize
+    elif plat == "tiktok":
+        from .platforms.tiktok import authorize
     else:
-        raise SystemExit("usage: python -m app.auth youtube|instagram")
+        raise SystemExit("usage: python -m app.auth youtube|instagram|tiktok")
     authorize()
 
 
