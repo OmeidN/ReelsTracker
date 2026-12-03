@@ -212,3 +212,11 @@ def test_unified_assigned_accounts(env, monkeypatch):
     c = InstagramClient(transport=httpx.MockTransport(handler), sleep=lambda s: None)
     assert c.assigned_accounts() == [{"id": "1784", "username": "me"}]
     assert seen[0].startswith("https://graph.facebook.com/v26.0/me/assigned_instagram_accounts")
+
+
+def test_request_logs_never_include_tokens(session, env, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    make(FakeIG()).sync(session, SyncContext(today=TODAY))
+    assert "tok" not in "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("http"))
+    assert logging.getLogger("httpx").level >= logging.WARNING

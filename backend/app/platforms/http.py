@@ -1,9 +1,15 @@
 """Small HTTP helper: retries with backoff on 429/5xx and a polite delay between calls."""
 from __future__ import annotations
 
+import logging
 import time
 
 import httpx
+
+# httpx logs every request URL at INFO, and Instagram/Meta put the access token in the query
+# string. Keep those loggers quiet so tokens never reach the terminal or log files.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 class ApiError(RuntimeError):

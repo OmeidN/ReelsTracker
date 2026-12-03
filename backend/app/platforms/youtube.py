@@ -78,7 +78,10 @@ class YouTubeClient:
         r = self._get(f"{DATA_API}/channels", {"part": "contentDetails", "mine": "true"})
         items = r.get("items") or []
         if not items:
-            raise RuntimeError("No YouTube channel found for this Google account")
+            raise RuntimeError(
+                "This Google login has no YouTube channel. If your channel is a Brand Account, run "
+                "`make auth-youtube` again and pick the channel's name (not your personal account) "
+                "when Google asks which account to use")
         return items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
 
     def upload_ids(self, playlist_id: str) -> list[str]:
