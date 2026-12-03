@@ -183,8 +183,19 @@ def list_content(session: Session = Depends(get_session)):
             "platforms": by_plat,
         })
     rows.sort(key=lambda r: r["published_at"] or "", reverse=True)
-    unlinked = session.query(Post).filter(Post.content_item_id.is_(None)).count()
-    return {"items": rows, "unlinked_posts": unlinked}
+    # Posts not linked to a content item yet get a single-platform row of their own, so a
+    # synced video shows up straight away; linking merges them later.
+    unlinked_rows = []
+    for p in session.query(Post).filter(Post.content_item_id.is_(None)):
+        unlinked_rows.append({
+            "id": None,
+            "post_id": p.id,
+            "name": p.title or (p.caption or "").split("\n")[0][:200] or p.platform_video_id,
+            "notes": None,
+            "published_at": p.published_at.isoformat() if p.published_at else None,
+            "platforms": {p.platform: post_latest(p)},
+        })
+    return {"items": rows, "unlinked_rows": unlinked_rows, "unlinked_posts": len(unlinked_rows)}
 
 
 class ContentIn(BaseModel):

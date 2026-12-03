@@ -55,7 +55,9 @@ export interface PostDetail extends PostLatest {
 }
 
 export interface ContentRow {
-  id: number;
+  /** null for a post that isn't linked to a content item yet (then post_id is set). */
+  id: number | null;
+  post_id?: number;
   name: string;
   notes: string | null;
   published_at: string | null;
@@ -125,7 +127,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   status: () => req<{ platforms: Record<Platform, PlatformStatus>; seed_data: boolean }>("/api/status"),
   overview: (range: string) => req<Overview>(`/api/overview?range=${range}`),
-  content: () => req<{ items: ContentRow[]; unlinked_posts: number }>("/api/content"),
+  content: () => req<{ items: ContentRow[]; unlinked_rows: ContentRow[]; unlinked_posts: number }>("/api/content"),
   contentDetail: (id: number) =>
     req<{ id: number; name: string; notes: string | null; posts: PostDetail[] }>(`/api/content/${id}`),
   createContent: (name: string, post_ids: number[] = [], notes?: string) =>

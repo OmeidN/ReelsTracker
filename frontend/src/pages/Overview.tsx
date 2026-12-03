@@ -31,7 +31,7 @@ export default function Overview({ refreshKey }: { refreshKey: number }) {
     api.overview(range).then(setOv).catch((e) => setErr(String(e)));
   }, [range, refreshKey]);
   useEffect(() => {
-    api.content().then((c) => { setRows(c.items); setUnlinked(c.unlinked_posts); }).catch((e) => setErr(String(e)));
+    api.content().then((c) => { setRows([...c.items, ...c.unlinked_rows]); setUnlinked(c.unlinked_posts); }).catch((e) => setErr(String(e)));
   }, [refreshKey]);
 
   if (err) return <div className="error">Could not reach the backend: {err}. Is <code>make dev</code> running?</div>;
