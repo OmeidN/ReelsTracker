@@ -2,7 +2,7 @@
 
 ## Local
 
-Requirements: Python 3.11+, Node 20+.
+Requirements: Python 3.11+ and Node 20+. macOS ships Python 3.9 as `python3`, so install a newer one first with `brew install python@3.12 node`. `make install` picks the newest Python 3.11+ it finds.
 
 ```bash
 make install
