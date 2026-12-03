@@ -116,13 +116,18 @@ professional account. The account must be **public** to be added to a Meta app.
 
 **1. Create the Meta app**
 
-1. Go to <https://developers.facebook.com/apps> and click **Create app**.
+1. Log in at <https://developers.facebook.com> first (top right, with the Facebook account you'll
+   use for development; register as a developer if asked). Then go to
+   <https://developers.facebook.com/apps> and click **Create app**. If you're logged out, that
+   link shows "Page Not Found". Meta's own walkthrough of these steps is
+   [Create a Meta App for Instagram Platform](https://developers.facebook.com/documentation/development/create-an-app/other-app-types/instagram-apis).
 2. Choose the **Other** use case, then the **Business** app type, and give it a name.
 3. In the app dashboard, find **Instagram** and click **Set up**. This adds
    **API setup with Instagram login**.
-4. Under **App roles → Roles** (or on the Instagram API setup page), add your Instagram account as
-   an **Instagram tester**. Then accept the invite in the Instagram app or on the website, under
-   Settings → Apps and websites → Tester invites.
+4. On **Instagram → API setup with Instagram login**, under **Generate access tokens**, click
+   **Add account** and log in with your Instagram account (it must be public). You can also manage
+   it under **App roles → Roles** as an **Instagram tester**. If a tester invite appears, accept it
+   in the Instagram app or on the website, under Settings → Apps and websites → Tester invites.
 5. Make sure the permissions include **`instagram_business_basic`** and
    **`instagram_business_manage_insights`**.
 
