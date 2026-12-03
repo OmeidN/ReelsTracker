@@ -107,8 +107,15 @@ shows `views`.
 
 ### Instagram
 
-Uses the **Instagram API with Instagram Login** (`graph.instagram.com`). You don't need a
-Facebook Page.
+Meta has two setups for reading your own Reels. The sync supports both, and `make auth-instagram`
+asks which one you used:
+
+* **Unified Login** (`graph.facebook.com`). Meta's docs say new apps can't set up Instagram Login
+  any more, so if your app's Instagram menu shows **API setup with Unified login** and **API setup
+  with Facebook login**, use this one. You don't need a Facebook Page, but the app has to be owned
+  by a business portfolio (the Unified login page only appears when it is).
+* **Instagram Login** (`graph.instagram.com`), for older apps that still have **API setup with
+  Instagram login**. See [Older apps](#older-apps-instagram-login) below.
 
 **Account requirements:** your Instagram account must be a **professional account** (Business or
 Creator). To switch, open the Instagram app and go to Settings → Account type and tools → Switch to
@@ -119,42 +126,62 @@ professional account. The account must be **public** to be added to a Meta app.
 1. Log in at <https://developers.facebook.com> first (top right, with the Facebook account you'll
    use for development; register as a developer if asked). Then go to
    <https://developers.facebook.com/apps> and click **Create app**. If you're logged out, that
-   link shows "Page Not Found". Meta's own walkthrough of these steps is
-   [Create a Meta App for Instagram Platform](https://developers.facebook.com/documentation/development/create-an-app/other-app-types/instagram-apis).
-2. Choose the **Other** use case, then the **Business** app type, and give it a name.
-3. In the app dashboard, find **Instagram** and click **Set up**. This adds
-   **API setup with Instagram login**.
-4. On **Instagram → API setup with Instagram login**, under **Generate access tokens**, click
-   **Add account** and log in with your Instagram account (it must be public). You can also manage
-   it under **App roles → Roles** as an **Instagram tester**. If a tester invite appears, accept it
-   in the Instagram app or on the website, under Settings → Apps and websites → Tester invites.
-5. Make sure the permissions include **`instagram_business_basic`** and
-   **`instagram_business_manage_insights`**.
+   link shows "Page Not Found".
+2. Pick the use case **Manage messaging & content on Instagram** (or **Other**, then the
+   **Business** app type). When asked, connect the app to your business portfolio; create one if
+   you don't have it yet.
+3. In the left menu, open **Instagram → API setup with Unified login**.
 
-You don't need App Review. This app only reads an account you own and have added to the app, which
-Meta covers with **Standard Access**.
+**2. Create the login configuration**
 
-**2. Get a token**
+On **API setup with Unified login**, under **1. Configure your app**:
 
-1. In **Instagram → API setup with Instagram login**, click **Generate token** next to your
-   account, log in, and copy the token.
-2. Run:
+1. Click **Create new configuration**.
+2. **Access token:** System-user access token. **Expiration:** choose **Never** if it's offered,
+   so you don't have to reconnect.
+3. **Assets:** your Instagram account. You don't need an ad account.
+4. **Permissions:** open **Edit permissions** and add **`instagram_manage_insights`**. It isn't in
+   the default set, and the sync can't read Reel insights without it. Keep `instagram_basic`
+   (needed). `instagram_manage_messages` is marked required by Meta; leave it if you can't remove
+   it. The sync never uses messages, comments, publishing or ads.
+5. Click **Use this configuration**.
+6. **Redirect URL:** enter `https://localhost/` and click **Save**. The sync never uses it, but
+   the page wants one.
+
+**3. Get a token**
+
+1. Further down the same page, under **Generate access tokens**, click **Add account** and invite
+   your Instagram account as an **Instagram tester**.
+2. Accept the invite on instagram.com: Settings → Website permissions → Apps and websites →
+   Tester invites.
+3. Back on the page, click **Generate token**, log in, and copy the token. Meta shows it only once.
+4. Run:
 
    ```bash
    make auth-instagram
    ```
 
-   Paste the token when asked; it isn't shown on screen. The command checks the token, then saves
+   Choose **u** (Unified login), paste the token (it isn't shown on screen), and enter the token's
+   expiry in days if the configuration showed one, or leave it empty for Never. The command finds
+   your Instagram account with `/me/assigned_instagram_accounts` and saves `IG_LOGIN=unified`,
    `IG_ACCESS_TOKEN` and `IG_USER_ID` to `.env`.
 
-Tokens from the dashboard are long-lived, lasting **60 days**. Each sync refreshes the token
-(`refresh_access_token` with `grant_type=ig_refresh_token`) once it is at least 24 hours old, so
-it keeps rolling forward as long as you sync at least once every 60 days. If it does expire, run
-`make auth-instagram` again with a new token.
+You don't need App Review or Live mode for this. Meta's App Review and Advanced Access apply when
+other people's accounts log in to your app.
+
+#### Older apps: Instagram Login
+
+If your app still shows **API setup with Instagram login**: add your account there under
+**Generate access tokens → Add account**, check that the permissions include
+`instagram_business_basic` and `instagram_business_manage_insights`, click **Generate token**, then
+run `make auth-instagram` and choose **i**. These tokens last **60 days**. Each sync refreshes the
+token once it's at least 24 hours old, so it keeps rolling as long as you sync at least once every
+60 days.
 
 **3. Sync**
 
-`make sync` lists your media, keeps only Reels, and reads these per-Reel insights, all of which
+`make sync` lists your media, keeps only Reels (under Unified Login Meta doesn't return
+`media_product_type`, so every video counts as a Reel), and reads these per-Reel insights, all of which
 are **lifetime totals**:
 
 | API metric | Stored as |
