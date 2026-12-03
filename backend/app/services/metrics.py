@@ -1,0 +1,23 @@
+"""Metric registry. Core retention metrics live as typed columns on `snapshots`;
+anything else (engaged views, reach, later likes/comments/followers) goes into
+`snapshot_metrics` keyed by a row in `metrics`. Adding a metric = adding a row here."""
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from ..models import Metric
+
+REGISTRY: list[dict] = [
+    # key, label, unit, kind
+    {"key": "engaged_views", "label": "Engaged views (YouTube)", "unit": "count", "kind": "count"},
+    {"key": "reach", "label": "Reach", "unit": "count", "kind": "count"},
+    {"key": "total_time_watched_s", "label": "Total time watched", "unit": "seconds", "kind": "count"},
+    {"key": "total_view_time_s", "label": "Total view time (IG)", "unit": "seconds", "kind": "count"},
+]
+
+
+def ensure_metric_registry(session: Session) -> None:
+    existing = {m.key for m in session.query(Metric).all()}
+    for row in REGISTRY:
+        if row["key"] not in existing:
+            session.add(Metric(**row))

@@ -1,0 +1,39 @@
+PY := .venv/bin/python
+PIP := .venv/bin/pip
+B := cd backend &&
+
+.PHONY: install seed reset-db dev api web build sync schedule test
+
+install:            ## create the venv and install backend + frontend deps
+	python3 -m venv .venv
+	$(PIP) install -r backend/requirements.txt
+	cd frontend && npm install
+
+seed:               ## wipe the database and fill it with fake data
+	$(B) ../$(PY) -m app.seed
+
+reset-db:           ## wipe the database (empty, ready for real data)
+	rm -f data/reels.db
+	$(B) ../$(PY) -c "from app.db import init_db; init_db()"
+	@echo "Empty database at data/reels.db"
+
+dev:                ## backend on :8000 + frontend on :5173 (open http://localhost:5173)
+	$(MAKE) -j2 api web
+
+api:
+	$(B) ../.venv/bin/uvicorn app.main:app --reload --port 8000
+
+web:
+	cd frontend && npm run dev
+
+build:              ## build the frontend; then `make api` serves everything on :8000
+	cd frontend && npm run build
+
+sync:               ## run every configured platform sync once
+	$(B) ../$(PY) -m app.sync
+
+schedule:           ## keep running and sync once a day at SYNC_TIME
+	$(B) ../$(PY) -m app.sync --schedule
+
+test:
+	$(B) ../.venv/bin/pytest -q
