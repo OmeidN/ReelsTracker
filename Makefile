@@ -2,7 +2,7 @@ PY := .venv/bin/python
 PIP := .venv/bin/pip
 B := cd backend &&
 
-.PHONY: install seed reset-db dev api web build sync schedule test
+.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube
 
 install:            ## create the venv and install backend + frontend deps
 	python3 -m venv .venv
@@ -34,6 +34,9 @@ sync:               ## run every configured platform sync once
 
 schedule:           ## keep running and sync once a day at SYNC_TIME
 	$(B) ../$(PY) -m app.sync --schedule
+
+auth-youtube:       ## sign in with Google and store the YouTube refresh token in .env
+	$(B) ../$(PY) -m app.auth youtube
 
 test:
 	$(B) ../.venv/bin/pytest -q

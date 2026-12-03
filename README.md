@@ -11,6 +11,7 @@ make install     # Python venv + npm packages
 make seed        # fake data so the dashboard works before any API is connected
 make dev         # backend :8000 + frontend :5173 → open http://localhost:5173
 make test
+make auth-youtube   # once, after the YouTube steps in SETUP.md
 ```
 
 When you're ready for real data, run `make reset-db`, then import CSVs (Import page) or connect the
@@ -20,7 +21,7 @@ works too.
 
 ## Stack
 
-Python + FastAPI backend. Google's API client, pandas/openpyxl (for the importer) and APScheduler cover
+Python + FastAPI backend. httpx (for the platform APIs), pandas/openpyxl (for the importer) and APScheduler cover
 most of the work. SQLite for storage, and React + Vite + Recharts for the frontend.
 
 ```
@@ -31,7 +32,7 @@ backend/app/
   services/importer.py   CSV/XLSX importer
   services/linking.py    content items, link suggestions, video-length fallback
   services/metrics.py    metric registry (add metrics here)
-  platforms/           one module per platform API (added stage by stage)
+  platforms/           one module per platform API (youtube.py; Instagram and TikTok next)
   sync.py              `make sync` / `make schedule`
   api/routes.py        JSON API for the frontend
   seed.py              fake data

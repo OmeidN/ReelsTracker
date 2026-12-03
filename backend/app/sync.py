@@ -23,7 +23,9 @@ log = logging.getLogger("reelstracker.sync")
 
 def registry() -> dict[str, PlatformSync]:
     """Platform clients that exist so far. Filled in stage by stage."""
-    out: dict[str, PlatformSync] = {}
+    from .platforms.youtube import YouTubeSync
+
+    out: dict[str, PlatformSync] = {"youtube": YouTubeSync()}
     return out
 
 
@@ -48,7 +50,11 @@ def run_sync(platforms: list[str] | None = None) -> dict[str, str]:
                 try:
                     before = ctx.written
                     client.sync(session, ctx)
-                    run.status, run.detail = "ok", f"{ctx.written - before} snapshots written"
+                    run.status = "ok"
+                    run.detail = f"{ctx.written - before} snapshots written"
+                    if ctx.notes:
+                        run.detail += "; " + "; ".join(ctx.notes[-5:])
+                    ctx.notes.clear()
                 except Exception as e:  # noqa: BLE001
                     session.rollback()
                     run.status, run.detail = "error", f"{type(e).__name__}: {e}"
