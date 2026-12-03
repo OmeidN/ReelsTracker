@@ -6,7 +6,7 @@ B := cd backend &&
 PYTHON ?= $(shell for p in python3.13 python3.12 python3.11 python3; do \
 	command -v $$p >/dev/null 2>&1 && $$p -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && echo $$p && break; done)
 
-.PHONY: install seed reset-db dev api web build sync schedule test
+.PHONY: install seed reset-db dev api web build sync schedule test auth-youtube
 
 install:            ## create the venv and install backend + frontend deps
 	@if [ -z "$(PYTHON)" ]; then \
@@ -44,6 +44,9 @@ sync:               ## run every configured platform sync once
 
 schedule:           ## keep running and sync once a day at SYNC_TIME
 	$(B) ../$(PY) -m app.sync --schedule
+
+auth-youtube:       ## sign in with Google and store the YouTube refresh token in .env
+	$(B) ../$(PY) -m app.auth youtube
 
 test:
 	$(B) ../.venv/bin/pytest -q
