@@ -24,11 +24,21 @@ log = logging.getLogger("reelstracker.sync")
 def registry() -> dict[str, PlatformSync]:
     """Platform clients that exist so far. Filled in stage by stage."""
     from .platforms.instagram import InstagramSync
-    from .platforms.tiktok import TikTokSync
     from .platforms.youtube import YouTubeSync
 
-    out: dict[str, PlatformSync] = {"youtube": YouTubeSync(), "tiktok": TikTokSync(), "instagram": InstagramSync()}
+    out: dict[str, PlatformSync] = {"youtube": YouTubeSync(), "tiktok": tiktok_sync(), "instagram": InstagramSync()}
     return out
+
+
+def tiktok_sync() -> PlatformSync:
+    """TIKTOK_API=display (default, views only) or business (needs business verification)."""
+    from . import env_store
+
+    if (env_store.get("TIKTOK_API", "display") or "display").lower() == "business":
+        from .platforms.tiktok import TikTokSync
+        return TikTokSync()
+    from .platforms.tiktok_display import TikTokDisplaySync
+    return TikTokDisplaySync()
 
 
 def run_sync(platforms: list[str] | None = None) -> dict[str, str]:
