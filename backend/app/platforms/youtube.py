@@ -36,7 +36,11 @@ REDIRECT_PORT = 8765
 # without spending an Analytics call; shorter ones are confirmed via creatorContentType.
 MAX_SHORT_SECONDS = 180
 DAILY_METRICS = ["views", "engagedViews", "averageViewDuration", "averageViewPercentage"]
-NON_SHORTS_CACHE = config.DB_PATH.parent / "youtube_non_shorts.json"
+# v2: the first version also cached videos whose content type wasn't recognised; start fresh.
+NON_SHORTS_CACHE = config.DB_PATH.parent / "youtube_non_shorts_v2.json"
+# creatorContentType values that mean "definitely not a Short". Anything else that isn't
+# SHORTS (e.g. an unspecified type on recent days) is kept and judged by duration instead.
+NOT_SHORT_TYPES = {"VIDEO_ON_DEMAND", "LIVE_STREAM", "STORY"}
 
 
 class YouTubeClient:
@@ -153,6 +157,7 @@ class YouTubeSync(PlatformSync):
         known = {p.platform_video_id: p for p in session.query(Post).filter_by(platform="youtube")}
         to_check = [i for i in ids if i not in non_shorts]
         content_type_ok = True
+        skipped: list[str] = []
 
         for v in c.videos(to_check):
             vid = v["id"]
@@ -179,15 +184,20 @@ class YouTubeSync(PlatformSync):
                     content_type_ok = False
                     ctx.notes.append("creatorContentType rejected; using duration <= 3 min to identify Shorts")
             if content_type_ok:
-                types = {r.get("creatorContentType") for r in rows}
-                if rows and "SHORTS" not in types:
-                    non_shorts.add(vid)
-                    continue
+                types = {str(r.get("creatorContentType") or "").upper() for r in rows}
                 if not rows and post is None:
                     # No Analytics rows yet (data lags 1-3 days), so we can't tell if it's a Short.
                     ctx.notes.append(f"{vid}: no analytics yet, will check next sync")
                     continue
-                rows = [r for r in rows if r.get("creatorContentType") == "SHORTS"]
+                if "SHORTS" in types:
+                    rows = [r for r in rows if str(r.get("creatorContentType") or "").upper() == "SHORTS"]
+                elif rows and types <= NOT_SHORT_TYPES:
+                    non_shorts.add(vid)
+                    skipped.append(f"{vid} ({'/'.join(sorted(types))})")
+                    continue
+                elif rows:
+                    # Unrecognised type: <= 3 min, so keep it as a Short and say so.
+                    ctx.notes.append(f"{vid}: YouTube content type {sorted(types)}; counted as a Short by length")
             else:
                 rows = c.daily(vid, start, ctx.today, with_content_type=False)
 
@@ -219,6 +229,8 @@ class YouTubeSync(PlatformSync):
             self._sync_curve(session, post, published.date(), ctx)
             session.commit()
 
+        if skipped:
+            ctx.notes.append(f"not Shorts, skipped: {', '.join(skipped)}")
         _save_non_shorts(self.cache_path, non_shorts)
 
     def _sync_curve(self, session: Session, post: Post, published: date, ctx: SyncContext) -> None:
