@@ -211,13 +211,69 @@ insights retention) are skipped. Insights can lag by up to 48 hours.
 
 ### TikTok
 
-Uses **TikTok API for Business** (`business-api.tiktok.com`, v1.3) and its TikTok Accounts
-(organic) endpoints. It does not use the TikTok for Developers Display API: that's a different
-portal, and its tokens don't work here.
+There are two ways to connect TikTok. `TIKTOK_API` in `.env` picks one:
 
-TikTok's portal docs only load in a browser, so the endpoint and field names here were checked
-against a copy of the docs and an SDK. Expect the portal's screens to be labelled a bit
-differently.
+* **Display API** (`TIKTOK_API=display`, the default) from TikTok for Developers
+  (`developers.tiktok.com`). No business verification. It gives each video's **views** and
+  **length** only. It has no average watch time, completion rate or retention curve, so those stay
+  empty for TikTok.
+* **API for Business** (`TIKTOK_API=business`, `business-api.tiktok.com`). It adds average watch
+  time, completion rate and the retention curve, but TikTok asks for business verification (for
+  example an IRS document showing an EIN). See [Option B](#option-b-tiktok-api-for-business).
+
+#### Option A: Display API (default)
+
+Checked against TikTok's Login Kit for Desktop, token and video list docs (Dec 2026). Portal
+labels may differ a little.
+
+**1. Create the app**
+
+1. Log in at <https://developers.tiktok.com> with your TikTok account, then open **Manage apps** and
+   create an app (any name, such as ReelsTracker; you can register as an individual).
+2. Add the products **Login Kit** and **Display API**.
+3. In Login Kit, choose the **Desktop** platform and add the redirect URI
+   `http://127.0.0.1:8766/callback/` exactly, including the trailing slash.
+4. Make sure the scopes **`user.info.basic`** and **`video.list`** are added.
+
+**2. Sandbox first, review if needed**
+
+TikTok's sandbox lets you try an app without submitting it for review:
+
+1. In the app, create a **Sandbox** and add your own TikTok account as a **target user** (it can
+   take up to an hour to show up).
+2. Copy the sandbox's **Client key** and **Client secret** into `.env`:
+
+   ```
+   TIKTOK_API=display
+   TIKTOK_CLIENT_KEY=...
+   TIKTOK_CLIENT_SECRET=...
+   ```
+
+TikTok's docs don't say whether `video.list` works in the sandbox. If `make sync` reports an
+error about scopes or authorization, submit the production app for review (Login Kit + Display
+API, scopes `user.info.basic` and `video.list`), then use the production client key and secret.
+
+**3. Authorize and sync**
+
+```bash
+make auth-tiktok
+make sync
+```
+
+`make auth-tiktok` opens TikTok in your browser. Log in and approve, and the tokens are saved to
+`.env`. The access token lasts 2 hours and the refresh token 180 days. Each sync refreshes and
+saves the newest refresh token, so the login keeps rolling as long as you sync at least every few
+months. The sync warns 30 days before it would run out.
+
+Each sync stores each public video's lifetime **views** (the daily change is the difference
+between snapshots, and the first snapshot is the baseline) and its **length**. Only public posts
+are returned.
+
+#### Option B: TikTok API for Business
+
+Set `TIKTOK_API=business` in `.env`. Uses **TikTok API for Business** (`business-api.tiktok.com`,
+v1.3) and its TikTok Accounts (organic) endpoints. TikTok's portal docs only load in a browser, so
+the endpoint and field names here were checked against a copy of the docs and an SDK.
 
 **Account requirements**
 

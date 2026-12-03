@@ -16,7 +16,12 @@ def main() -> None:
     elif plat == "instagram":
         from .platforms.instagram import authorize
     elif plat == "tiktok":
-        from .platforms.tiktok import authorize
+        from . import env_store
+
+        if (env_store.get("TIKTOK_API", "display") or "display").lower() == "business":
+            from .platforms.tiktok import authorize
+        else:
+            from .platforms.tiktok_display import authorize
     else:
         raise SystemExit("usage: python -m app.auth youtube|instagram|tiktok")
     authorize()
