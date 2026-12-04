@@ -141,3 +141,35 @@ def test_registry_picks_display_by_default(monkeypatch):
     assert isinstance(tiktok_sync(), TikTokDisplaySync)
     monkeypatch.setenv("TIKTOK_API", "business")
     assert isinstance(tiktok_sync(), TikTokSync)
+
+
+def test_scrape_sync_writes_same_snapshots(session, monkeypatch):
+    from app.platforms.tiktok_scrape import TikTokScrapeSync
+    monkeypatch.setenv("TIKTOK_USERNAME", "@folklore")
+    asked = []
+
+    def fetch(user):
+        asked.append(user)
+        return [
+            {"id": "v1", "title": "Leaf Vacuum…", "description": "Leaf Vacuum Disaster\n#fyp", "duration": 27,
+             "timestamp": 1764612000, "view_count": 1500},
+            {"id": "v2", "description": "no stats", "view_count": None},
+        ]
+
+    ctx = SyncContext(today=TODAY)
+    TikTokScrapeSync(fetch).sync(session, ctx)
+    assert asked == ["folklore"]
+    p = session.query(Post).filter_by(platform="tiktok").one()
+    assert p.platform_video_id == "v1" and p.title == "Leaf Vacuum Disaster" and p.duration_s == 27
+    s = p.snapshots[0]
+    assert s.views_lifetime == 1500 and s.is_baseline and s.avg_view_duration_s is None
+    assert any("1 videos had no view count" in n for n in ctx.notes)
+
+
+def test_registry_scrape_mode(monkeypatch):
+    from app.platforms.tiktok_scrape import TikTokScrapeSync
+    from app.sync import tiktok_sync
+    monkeypatch.setenv("TIKTOK_API", "scrape")
+    assert isinstance(tiktok_sync(), TikTokScrapeSync)
+    monkeypatch.delenv("TIKTOK_USERNAME", raising=False)
+    assert tiktok_sync().is_configured()[0] is False

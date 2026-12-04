@@ -18,7 +18,10 @@ def main() -> None:
     elif plat == "tiktok":
         from . import env_store
 
-        if (env_store.get("TIKTOK_API", "display") or "display").lower() == "business":
+        mode = (env_store.get("TIKTOK_API", "display") or "display").lower()
+        if mode == "scrape":
+            raise SystemExit("TIKTOK_API=scrape needs no login; just set TIKTOK_USERNAME in .env and run make sync")
+        if mode == "business":
             from .platforms.tiktok import authorize
         else:
             from .platforms.tiktok_display import authorize

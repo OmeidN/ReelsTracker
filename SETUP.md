@@ -220,6 +220,8 @@ There are two ways to connect TikTok. `TIKTOK_API` in `.env` picks one:
 * **API for Business** (`TIKTOK_API=business`, `business-api.tiktok.com`). It adds average watch
   time, completion rate and the retention curve, but TikTok asks for business verification (for
   example an IRS document showing an EIN). See [Option B](#option-b-tiktok-api-for-business).
+* **Profile read** (`TIKTOK_API=scrape`). No developer app at all. Unofficial; see
+  [Option C](#option-c-read-your-public-profile-no-app).
 
 #### Option A: Display API (default)
 
@@ -350,3 +352,30 @@ push it above 100%.
 * Post data stops updating 365 days after publishing.
 * For older history, or if the API isn't approved yet, use a TikTok Studio export on the Import
   page.
+
+#### Option C: read your public profile (no app)
+
+Unofficial. The sync uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) to read your public
+profile's video list once per sync, the same data anyone sees on your profile, with no login.
+It stores each public video's **views** and **length**, in the same snapshots the Display API
+uses, so you can switch to Option A later and keep the history. No average watch time.
+
+TikTok changes its site often and blocks some networks, so this can stop working. When it does,
+update yt-dlp first: `.venv/bin/pip install -U yt-dlp`. Reading TikTok this way isn't something
+TikTok's terms allow, so keep it to your own account and the once-a-day sync.
+
+1. Your account must be public.
+2. Install the new dependency: `.venv/bin/pip install -r backend/requirements.txt`
+3. In `.env`:
+
+   ```
+   TIKTOK_API=scrape
+   TIKTOK_USERNAME=yourname      # without the @
+   ```
+
+4. Run `make sync`. No `make auth-tiktok` needed.
+
+If the sync says **"Unable to extract secondary user ID"**, give it your profile's internal id:
+open one of your videos in a desktop browser, choose View → Developer → View Source, search for
+`secUid`, and copy the value after it (a long string starting `MS4wLjABAAAA`). Put it in `.env` as
+`TIKTOK_SEC_UID=...` and sync again.

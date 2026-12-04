@@ -31,10 +31,14 @@ def registry() -> dict[str, PlatformSync]:
 
 
 def tiktok_sync() -> PlatformSync:
-    """TIKTOK_API=display (default, views only) or business (needs business verification)."""
+    """TIKTOK_API=display (default, views only), business (needs verification) or scrape (no app)."""
     from . import env_store
 
-    if (env_store.get("TIKTOK_API", "display") or "display").lower() == "business":
+    mode = (env_store.get("TIKTOK_API", "display") or "display").lower()
+    if mode == "scrape":
+        from .platforms.tiktok_scrape import TikTokScrapeSync
+        return TikTokScrapeSync()
+    if mode == "business":
         from .platforms.tiktok import TikTokSync
         return TikTokSync()
     from .platforms.tiktok_display import TikTokDisplaySync
